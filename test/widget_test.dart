@@ -1,30 +1,57 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:rock_paper_scissors/main.dart';
+import 'package:rock_paper_scissors/game/stats_controller.dart';
+import 'package:rock_paper_scissors/rock_paper_scissors.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpWidget(
+      RockPaperScissorsApp(stats: StatsController(), useGoogleFonts: false),
+    );
+    // The background loops forever, so pump a fixed time instead of settling.
+    await tester.pump(const Duration(seconds: 2));
+  }
+
+  testWidgets('home screen offers match options', (tester) async {
+    await pumpApp(tester);
+
+    expect(find.text('PLAY'), findsOneWidget);
+    expect(find.text('Sprint'), findsOneWidget);
+    expect(find.text('Mind Reader'), findsOneWidget);
+    expect(find.text('Your record'.toUpperCase()), findsOneWidget);
+  });
+
+  testWidgets('playing a round reveals a result', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Sprint'));
+    await tester.tap(find.text('PLAY'));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Make your move'), findsOneWidget);
+    expect(find.text('First to 3 wins the match'), findsOneWidget);
+
+    await tester.tap(find.text('Paper'));
+    await tester.pump();
+    expect(find.text('Rock…'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 950));
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(
+      find.textContaining(
+          RegExp(r"You win the round!|CPU takes the round|It's a draw")),
+      findsOneWidget,
+    );
+    expect(find.text('Round 1'), findsOneWidget);
   });
 }
